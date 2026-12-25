@@ -49,7 +49,7 @@ Hadiah web Natal 3D interaktif untuk keluarga: putar pohon, gantung doa real-tim
    npm run dev
    ```
 7. Buka **http://localhost:3000**, lalu masukkan `FAMILY_PIN`.
-   Cek kesehatan backend di **http://localhost:4000/api/health**.
+   Cek kesehatan backend via proxy di **http://localhost:3000/api/health** (atau langsung **http://localhost:4000/api/health**).
 
 ## Variabel `backend/.env`
 
@@ -64,9 +64,12 @@ Hadiah web Natal 3D interaktif untuk keluarga: putar pohon, gantung doa real-tim
 | `ADMIN_PIN` | tidak | PIN admin untuk menghapus doa. Jika kosong, semua pemegang `FAMILY_PIN` bisa menghapus |
 | `TOKEN_SECRET` | **ya** | Secret HMAC untuk token sesi (acak & panjang) |
 
-Frontend memakai `frontend/.env.local`:
+Frontend memanggil `/api/...` dari origin yang sama (port 3000). `frontend/next.config.mjs`
+mem-proxy semua request `/api/:path*` ke backend Express di `http://127.0.0.1:4000`, jadi
+`frontend/.env.local` **tidak wajib diisi**. Override opsional:
 ```env
-NEXT_PUBLIC_API_URL=http://localhost:4000
+# BACKEND_ORIGIN=http://127.0.0.1:4000   # tujuan proxy sisi server Next.js
+# NEXT_PUBLIC_API_URL=                   # isi hanya jika ingin memanggil backend langsung
 ```
 
 ## Akses dari HP Keluarga (1 Wi-Fi)
@@ -77,11 +80,10 @@ NEXT_PUBLIC_API_URL=http://localhost:4000
    CLIENT_ORIGIN=http://localhost:3000,http://127.0.0.1:3000,http://192.168.1.15:3000
    ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://192.168.1.15:3000
    ```
-3. Edit `frontend/.env.local`:
-   ```env
-   NEXT_PUBLIC_API_URL=http://192.168.1.15:4000
-   ```
-4. Jalankan `npm run dev:lan`, lalu buka `http://192.168.1.15:3000` dari HP keluarga.
+3. Jalankan `npm run dev:lan`, lalu buka `http://192.168.1.15:3000` dari HP keluarga.
+   Request `/api` otomatis diteruskan proxy Next.js ke backend di laptop, jadi
+   `NEXT_PUBLIC_API_URL` tidak perlu diubah. (Jika ingin browser memanggil backend
+   langsung tanpa proxy, isi `NEXT_PUBLIC_API_URL=http://192.168.1.15:4000` di `frontend/.env.local`.)
 
 ## Reset Data Doa
 
@@ -105,7 +107,7 @@ Jalankan `npm run dev` lagi. Jika hanya ingin menghapus semua doa tanpa seed ula
   npm run build:frontend
   ```
 - Checklist manual singkat:
-  1. `http://localhost:4000/api/health` → `ok: true`, `db: "connected"`.
+  1. `http://localhost:3000/api/health` (via proxy) atau `http://localhost:4000/api/health` → `ok: true`, `db: "connected"`.
   2. PIN salah ditolak, PIN keluarga berhasil masuk.
   3. Tambah doa, lalu buka browser kedua/incognito dengan PIN yang sama → ornamen muncul real-time (badge **Live**).
   4. Ubah suasana/tema di Studio, muat ulang halaman → perubahan tersimpan.

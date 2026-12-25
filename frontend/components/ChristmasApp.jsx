@@ -1,15 +1,21 @@
 'use client';
 
+import { apiFetch } from '@/lib/api';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { apiFetch } from '@/lib/api';
-import { GIFTS, MOODS } from '@/lib/constants';
+import {
+  Menu,
+  Minus,
+  Plus,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  Wifi,
+  WifiOff,
+  X,
+} from 'lucide-react';
+import { DEFAULT_STATE, GIFTS, MOODS, STORAGE_KEY } from '@/lib/constants';
 import { useAudio } from '@/hooks/useAudio';
-import { useConfetti } from '@/hooks/useConfetti';
-import { useToasts } from '@/hooks/useToasts';
-import { useTreeState } from '@/hooks/useTreeState';
-import AppHeader from './AppHeader';
-import BottomBar from './BottomBar';
 import StudioDrawer from './StudioDrawer';
 import {
   AddWishModal,
@@ -24,6 +30,12 @@ const ChristmasTree3D = dynamic(() => import('./ChristmasTree3D'), { ssr: false 
 
 export default function ChristmasApp() {
   const treeRef = useRef(null);
+  const confettiCanvasRef = useRef(null);
+  const confettiStateRef = useRef({ particles: [], running: false });
+  const lastStateSigRef = useRef('');
+
+  const [state, setState] = useState(DEFAULT_STATE);
+  const [connected, setConnected] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [showHint, setShowHint] = useState(true);
 
@@ -33,10 +45,16 @@ export default function ChristmasApp() {
   const [liteMode, setLiteMode] = useState(false);
 
   const [modal, setModal] = useState(null);
+  const [toasts, setToasts] = useState([]);
 
-  const { toasts, showToast } = useToasts();
-  const { state, setState, connected, setConnected, persistLocal } = useTreeState();
-  const { canvasRef: confettiCanvasRef, burst: burstConfetti } = useConfetti(liteMode);
+  const showToast = useCallback((text) => {
+    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-2), { id, text }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 2600);
+  }, []);
+
   const { audioOn, toggleAudio, playChime } = useAudio(showToast);
 
   useEffect(() => {
@@ -55,13 +73,114 @@ export default function ChristmasApp() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const handleToggleLite = useCallback(() => {
-    const next = !liteMode;
-    setLiteMode(next);
-    showToast(
-      next ? 'Mode Hemat Daya aktif (ekstra ringan)' : 'Mode Standar aktif'
-    );
-  }, [liteMode, showToast]);
+  const persistLocal = useCallback((next) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch (_err) {}
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const cached = JSON.parse(raw);
+        if (cached && Array.isArray(cached.wishes)) {
+          setState((prev) => ({ ...prev, ...cached }));
+          lastStateSigRef.current = `${cached.updatedAt || ''}_${cached.wishes.length}`;
+        }
+      }
+    } catch (_err) {}
+
+    const syncState = async () => {
+      try {
+        const serverState = await apiFetch('/api/state');
+        if (!active) return;
+        const sig = `${serverState.updatedAt || ''}_${serverState.wishes?.length || 0}`;
+        if (sig !== lastStateSigRef.current) {
+          lastStateSigRef.current = sig;
+          setState(serverState);
+          persistLocal(serverState);
+        }
+        setConnected(true);
+      } catch (_err) {
+        if (active) setConnected(false);
+      }
+    };
+
+    syncState();
+
+    const pollTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        syncState();
+      }
+    }, 5000);
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        syncState();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      active = false;
+      clearInterval(pollTimer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [persistLocal]);
+
+  const burstConfetti = useCallback(
+    (count = 45) => {
+      const canvas = confettiCanvasRef.current;
+      if (!canvas) return;
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const total = liteMode ? Math.min(count, 24) : count;
+      const colors = ['#f5d08a', '#fae6ba', '#fb7185', '#6ee7b7', '#ffffff'];
+      const st = confettiStateRef.current;
+      for (let i = 0; i < total; i += 1) {
+        st.particles.push({
+          x: canvas.width * 0.5 + (Math.random() - 0.5) * 160,
+          y: canvas.height * 0.36 + (Math.random() - 0.5) * 70,
+          vx: (Math.random() - 0.5) * 7.5,
+          vy: -Math.random() * 6.5 - 2,
+          size: 3 + Math.random() * 3.5,
+          color: colors[i % colors.length],
+          life: 1,
+        });
+      }
+
+      if (st.running) return;
+      st.running = true;
+
+      const tick = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        st.particles = st.particles.filter((p) => p.life > 0.02);
+        for (let i = 0; i < st.particles.length; i += 1) {
+          const p = st.particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.16;
+          p.life -= 0.016;
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        if (st.particles.length > 0) requestAnimationFrame(tick);
+        else st.running = false;
+      };
+      tick();
+    },
+    [liteMode]
+  );
 
   const handleCopy = useCallback(
     async (text, okMsg) => {
@@ -102,6 +221,7 @@ export default function ChristmasApp() {
           body: JSON.stringify(patch),
         });
         if (data.state) {
+          lastStateSigRef.current = `${data.state.updatedAt || ''}_${data.state.wishes?.length || 0}`;
           setState(data.state);
           persistLocal(data.state);
           setConnected(true);
@@ -113,7 +233,7 @@ export default function ChristmasApp() {
         if (toastMsg) showToast(`${toastMsg} (tersimpan lokal)`);
       }
     },
-    [persistLocal, setConnected, setState, showToast]
+    [persistLocal, showToast]
   );
 
   const handleAddWish = useCallback(
@@ -124,6 +244,7 @@ export default function ChristmasApp() {
           method: 'POST',
           body: JSON.stringify(payload),
         });
+        lastStateSigRef.current = `${data.state.updatedAt || ''}_${data.state.wishes?.length || 0}`;
         setState(data.state);
         persistLocal(data.state);
         setConnected(true);
@@ -150,7 +271,7 @@ export default function ChristmasApp() {
         showToast(`Ornamen dari ${payload.author} disimpan lokal (offline)`);
       }
     },
-    [burstConfetti, persistLocal, playChime, setConnected, setState, showToast]
+    [burstConfetti, persistLocal, playChime, showToast]
   );
 
   const handleDeleteWish = useCallback(
@@ -160,6 +281,7 @@ export default function ChristmasApp() {
         const data = await apiFetch(`/api/wishes/${encodeURIComponent(id)}`, {
           method: 'DELETE',
         });
+        lastStateSigRef.current = `${data.state.updatedAt || ''}_${data.state.wishes?.length || 0}`;
         setState(data.state);
         persistLocal(data.state);
         setConnected(true);
@@ -179,7 +301,7 @@ export default function ChristmasApp() {
         showToast('Ornamen dihapus dari mode lokal');
       }
     },
-    [persistLocal, setConnected, setState, showToast]
+    [persistLocal, showToast]
   );
 
   const openGift = useCallback(
@@ -250,20 +372,107 @@ export default function ChristmasApp() {
         ))}
       </div>
 
-      <AppHeader
-        recipient={state.recipient}
-        connected={connected}
-        liteMode={liteMode}
-        onToggleLite={handleToggleLite}
-        audioOn={audioOn}
-        onToggleAudio={toggleAudio}
-        onResetCamera={() => {
-          treeRef.current?.resetCamera();
-          playChime('tap');
-        }}
-        showHint={showHint}
-        onDismissHint={() => setShowHint(false)}
-      />
+      <header className="fixed top-0 left-0 right-0 z-30 flex items-center justify-between gap-2 px-3 sm:px-5 py-3 pointer-events-none">
+        <div className="pointer-events-auto glass-pill rounded-full pl-2 pr-3.5 py-1.5 flex items-center gap-2.5 max-w-[60vw] sm:max-w-none">
+          <div className="w-8 h-8 rounded-full bg-linear-to-br from-champagne-200 to-champagne-500 flex items-center justify-center shrink-0 shadow">
+            <svg className="w-4 h-4 text-pine-950" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 1.5l2.35 7.15L21.5 11l-7.15 2.35L12 20.5l-2.35-7.15L2.5 11l7.15-2.35L12 1.5z" />
+            </svg>
+          </div>
+          <div className="min-w-0">
+            <div className="font-serif text-sm sm:text-[15px] font-semibold text-champagne-200 truncate leading-tight">
+              Pohon Harapan &amp; Kasih
+            </div>
+            <div className="text-[11px] text-ivory/75 truncate leading-tight">
+              Untuk {state.recipient}
+            </div>
+          </div>
+        </div>
+
+        <div className="pointer-events-auto flex items-center gap-1.5">
+          <span
+            title={
+              connected
+                ? 'Tersinkronisasi otomatis ke database Neon'
+                : 'Mode lokal (database belum tersambung)'
+            }
+            className="glass-pill rounded-full px-2.5 py-2 text-[11px] font-medium flex items-center gap-1.5 min-h-9.5"
+          >
+            {connected ? (
+              <Wifi className="w-3.5 h-3.5 text-emerald-400" />
+            ) : (
+              <WifiOff className="w-3.5 h-3.5 text-amber-300" />
+            )}
+            <span className="hidden sm:inline text-ivory/85">{connected ? 'Live' : 'Lokal'}</span>
+          </span>
+
+          <button
+            type="button"
+            onClick={() => {
+              setLiteMode((v) => {
+                const next = !v;
+                showToast(
+                  next ? 'Mode Hemat Daya aktif (ekstra ringan)' : 'Mode Standar aktif'
+                );
+                return next;
+              });
+            }}
+            className="btn-ghost rounded-full px-2.5 sm:px-3 py-2 text-[11px] font-medium flex items-center gap-1.5 min-h-9.5"
+          >
+            <span
+              className={`w-2 h-2 rounded-full ${liteMode ? 'bg-amber-300' : 'bg-emerald-400'}`}
+            />
+            <span className="hidden sm:inline">{liteMode ? 'Hemat ON' : 'Ringan'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleAudio}
+            className="glass-pill hover:bg-pine-800/90 rounded-full w-9 h-9 sm:w-auto sm:px-3 flex items-center justify-center gap-1.5 text-xs font-medium transition"
+            title="Putar Musik Kotak Natal"
+          >
+            {audioOn ? (
+              <Volume2 className="w-4 h-4 text-champagne-300" />
+            ) : (
+              <VolumeX className="w-4 h-4 text-ivory/80" />
+            )}
+            <span className="hidden md:inline text-ivory/90">
+              {audioOn ? 'Musik ON' : 'Musik'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              treeRef.current?.resetCamera();
+              playChime('tap');
+            }}
+            className="glass-pill hover:bg-pine-800/90 rounded-full w-9 h-9 flex items-center justify-center text-ivory/85 transition"
+            title="Reset Sudut Kamera 3D"
+          >
+            <RotateCcw className="w-4 h-4" />
+          </button>
+        </div>
+      </header>
+
+      {showHint && (
+        <div className="fixed top-17 left-1/2 -translate-x-1/2 z-20">
+          <div className="glass-pill rounded-full px-3.5 py-1.5 flex items-center gap-2 text-[11px] sm:text-xs text-ivory/90 whitespace-nowrap">
+            <span className="w-2 h-2 rounded-full bg-champagne-300 animate-pulse" />
+            <span>
+              Geser putar • Klik <b>bintang</b>, <b>ornamen</b>, atau <b>kado</b>
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowHint(false)}
+              className="ml-1 text-ivory/50 hover:text-ivory p-0.5"
+              aria-label="Tutup petunjuk"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       <StudioDrawer
         open={drawerOpen}
@@ -296,18 +505,82 @@ export default function ChristmasApp() {
         onChime={playChime}
       />
 
-      <BottomBar
-        onOpenDrawer={() => setDrawerOpen((v) => !v)}
-        onAddWish={() => setModal({ type: 'addWish' })}
-        onOpenGifts={() => setModal({ type: 'giftsList' })}
-        onOpenLetter={() => setModal({ type: 'letter' })}
-        onOpenStar={openStar}
-        onZoomIn={() => treeRef.current?.adjustZoom(-1.2)}
-        onZoomOut={() => treeRef.current?.adjustZoom(1.2)}
-        moodDot={currentMood.dot}
-        moodName={currentMood.name}
-        wishCount={state.wishes.length}
-      />
+      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 max-w-[96vw]">
+        <div className="glass-pill rounded-full px-2 py-1.5 flex items-center gap-1 sm:gap-1.5">
+          <button
+            type="button"
+            onClick={() => setDrawerOpen((v) => !v)}
+            className="btn-ghost px-3 py-2 rounded-full text-xs font-medium flex items-center gap-1.5 min-h-10"
+          >
+            <Menu className="w-4 h-4 text-champagne-300" />
+            <span className="hidden sm:inline">Studio</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setModal({ type: 'addWish' })}
+            className="btn-gold px-3.5 sm:px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 min-h-10 whitespace-nowrap"
+          >
+            <span>✨</span>
+            <span>Hias Doa</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setModal({ type: 'giftsList' })}
+            className="btn-ghost px-3 py-2 rounded-full text-xs font-medium flex items-center gap-1 min-h-10 whitespace-nowrap"
+          >
+            <span>🎁</span>
+            <span className="hidden sm:inline">Kado</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setModal({ type: 'letter' })}
+            className="btn-ghost px-3 py-2 rounded-full text-xs font-medium flex items-center gap-1 min-h-10 whitespace-nowrap"
+          >
+            <span>💌</span>
+            <span className="hidden sm:inline">Surat</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={openStar}
+            className="btn-ghost px-3 py-2 rounded-full text-xs font-medium flex items-center gap-1 min-h-10 whitespace-nowrap"
+          >
+            <span>⭐</span>
+            <span className="hidden sm:inline">Bintang</span>
+          </button>
+
+          <div className="hidden sm:flex items-center border-l border-white/15 pl-1.5 ml-0.5 gap-1">
+            <button
+              type="button"
+              onClick={() => treeRef.current?.adjustZoom(-1.2)}
+              className="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-ivory/85"
+              title="Perdekat"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => treeRef.current?.adjustZoom(1.2)}
+              className="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-ivory/85"
+              title="Perjauh"
+            >
+              <Minus className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="hidden lg:flex fixed bottom-5 right-5 z-20 items-center gap-2.5 text-[11px] text-ivory/70 glass-pill rounded-full px-3.5 py-2">
+        <span className="flex items-center gap-1.5">
+          <span className={`w-2 h-2 rounded-full ${currentMood.dot}`} />
+          {currentMood.name}
+        </span>
+        <span className="opacity-30">•</span>
+        <span>{state.wishes.length} doa</span>
+      </div>
 
       {modal?.type === 'addWish' && (
         <AddWishModal onClose={() => setModal(null)} onSubmit={handleAddWish} />

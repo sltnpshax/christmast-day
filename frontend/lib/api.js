@@ -1,6 +1,6 @@
 export const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'
-).replace(/\/$/, '');
+  process.env.NEXT_PUBLIC_API_URL || ''
+).replace(/\/+$/, '');
 
 const TOKEN_KEY = 'web_natal_family_token';
 const ROLE_KEY = 'web_natal_family_role';
@@ -26,6 +26,11 @@ export function clearSession() {
   window.localStorage.removeItem(TOKEN_KEY);
   window.localStorage.removeItem(ROLE_KEY);
   window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
+}
+
+export function getSseUrl() {
+  const token = getToken();
+  return `${API_BASE}/api/events${token ? `?token=${encodeURIComponent(token)}` : ''}`;
 }
 
 export async function apiFetch(path, options = {}) {
@@ -67,9 +72,4 @@ export async function verifyFamilyPin(pin) {
 
   saveSession(data.token, data.role);
   return data;
-}
-
-export function getSseUrl() {
-  const token = getToken();
-  return `${API_BASE}/api/events?token=${encodeURIComponent(token || '')}`;
 }
