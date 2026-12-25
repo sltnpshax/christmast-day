@@ -1,0 +1,64 @@
+{
+  "recipient": "Sahabatku & Keluarga",
+  "sender": "Sahabat Terbaikmu",
+  "letter": "Di hari Natal yang penuh damai ini, aku menyiapkan ruang kecil yang hangat ini khusus untukmu dan seluruh keluarga di rumah.\n\nTerima kasih sudah menjadi sahabat yang selalu membawa kebaikan dan tawa sepanjang tahun ini. Semoga terang Natal memenuhi setiap sudut rumah kalian dengan kesehatan, sukacita, dan berkat yang melimpah.\n\nSilakan putar pohonnya, klik bintang di puncak, buka kotak kado di bawah pohon, dan ajak seluruh keluarga menggantungkan ornamen doa bersama.",
+  "mood": "cozy",
+  "treeStyle": "classic",
+  "updatedAt": "2026-12-25T12:27:00.976Z",
+  "wishes": [
+    {
+      "id": "w1",
+      "author": "Sahabatmu",
+      "category": "Doa",
+      "message": "Selamat Natal! Semoga damai dan sukacita selalu menyertai langkahmu dan keluarga sepanjang tahun mendatang.",
+      "color": "#d4a34b",
+      "shape": "star",
+      "date": "25 Des 2026"
+    },
+    {
+      "id": "w2",
+      "author": "Ayah & Ibu",
+      "category": "Syukur",
+      "message": "Bersyukur rumah selalu penuh tawa. Tuhan berkati kesehatan dan masa depan anak-anak kami.",
+      "color": "#c93640",
+      "shape": "sphere",
+      "date": "25 Des 2026"
+    },
+    {
+      "id": "w3",
+      "author": "Kakak",
+      "category": "Harapan",
+      "message": "Kiranya tahun baru membuka pintu kesempatan baik dan hati yang selalu bersyukur.",
+      "color": "#4e89b8",
+      "shape": "diamond",
+      "date": "25 Des 2026"
+    },
+    {
+      "id": "w4",
+      "author": "Adik",
+      "category": "Keluarga",
+      "message": "Semoga kita selalu bisa makan malam hangat dan liburan bareng seperti hari ini. Merry Christmas!",
+      "color": "#e8edf2",
+      "shape": "sphere",
+      "date": "25 Des 2026"
+    },
+    {
+      "id": "w5",
+      "author": "Oma & Opa",
+      "category": "Doa",
+      "message": "Tetap rukun, saling mengasihi, dan jadilah terang bagi sesama di mana pun berada.",
+      "color": "#d4a34b",
+      "shape": "sphere",
+      "date": "25 Des 2026"
+    },
+    {
+      "id": "w6",
+      "author": "Om & Tante",
+      "category": "Syukur",
+      "message": "Sukacita Natal yang berlimpah dan kebahagiaan tanpa henti untuk seluruh keluarga di rumah!",
+      "color": "#c93640",
+      "shape": "diamond",
+      "date": "25 Des 2026"
+    }
+  ]
+}

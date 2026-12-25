@@ -1,0 +1,6 @@
+node_modules/
+.env
+data/store.json.tmp
+.next/
+.env.local
+backend/data/store.json
