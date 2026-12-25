@@ -1,6 +1,4 @@
-export const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL || ''
-).replace(/\/+$/, '');
+export const API_BASE = '';
 
 const TOKEN_KEY = 'web_natal_family_token';
 const ROLE_KEY = 'web_natal_family_role';
